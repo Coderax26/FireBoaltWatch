@@ -1,0 +1,8 @@
+{
+  "name": "CHRONOS // Offline Watch Controller",
+  "short_name": "CHRONOS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f1ec",
+  "theme_color": "#18181b"
+}
