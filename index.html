@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>CHRONOS — Offline Fire-Boltt 211 Controller</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Hardware Status Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>CHRONOS <span class="tag">BSW211</span></h1>
+          <p class="subtitle">Local BLE Instrument · Zero Cloud</p>
+        </div>
+      </div>
+
+      <div class="conn-cluster">
+        <div id="statusPill" class="status-pill offline">
+          <span class="dot"></span>
+          <span id="statusText">OFFLINE</span>
+        </div>
+        <button id="connectBtn" class="btn btn-accent">Connect</button>
+        <button id="disconnectBtn" class="btn btn-outline" hidden>Disconnect</button>
+      </div>
+    </header>
+
+    <div id="btBanner" class="banner" hidden>
+      <strong>Web Bluetooth unavailable in this browser.</strong>
+      Open this HTTPS link in <strong>Chrome</strong> (Android/PC) or <strong>Bluefy</strong> (iPhone). Manual hex generation remains available under <em>Console</em>.
+    </div>
+
+    <!-- Navigation Rail -->
+    <nav class="tab-bar" role="tablist" aria-label="Watch sections">
+      <button class="tab active" data-tab="overview" role="tab" aria-selected="true">Overview</button>
+      <button class="tab" data-tab="controls" role="tab" aria-selected="false">Controls</button>
+      <button class="tab" data-tab="health" role="tab" aria-selected="false">Sensors</button>
+      <button class="tab" data-tab="bulk" role="tab" aria-selected="false">Bulk &amp; Dials</button>
+      <button class="tab" data-tab="console" role="tab" aria-selected="false">Console</button>
+    </nav>
+
+    <!-- Main Viewport -->
+    <main class="content">
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="panel active">
+        <div class="grid-hero">
+          <!-- Horological Live Dial Widget -->
+          <article class="card dial-card">
+            <div class="card-head">
+              <span class="eyebrow">SYSTEM CLOCK SYNC</span>
+              <span id="tzBadge" class="mono-badge">UTC+05:30</span>
+            </div>
+
+            <div class="dial-stage">
+              <svg class="analog-dial" viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="56" class="dial-ring"/>
+                <g class="dial-ticks">
+                  <line x1="60" y1="9" x2="60" y2="16"/>
+                  <line x1="111" y1="60" x2="104" y2="60"/>
+                  <line x1="60" y1="111" x2="60" y2="104"/>
+                  <line x1="9" y1="60" x2="16" y2="60"/>
+                </g>
+                <line id="handHour" x1="60" y1="60" x2="60" y2="32" class="hand-hour"/>
+                <line id="handMin" x1="60" y1="60" x2="60" y2="21" class="hand-min"/>
+                <line id="handSec" x1="60" y1="66" x2="60" y2="18" class="hand-sec"/>
+                <circle cx="60" cy="60" r="3" class="dial-pin"/>
+              </svg>
+
+              <div class="digital-readout">
+                <div id="liveTime" class="time-big">--:--:--</div>
+                <div id="liveDate" class="date-sub">---</div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="field">
+                <span>Password</span>
+                <input id="pwdInput" type="number" value="0000" min="0" max="9999">
+              </label>
+              <label class="field">
+                <span>Format</span>
+                <select id="clockMode">
+                  <option value="0">12-Hour</option>
+                  <option value="1">24-Hour</option>
+                </select>
+              </label>
+            </div>
+
+            <button id="syncTimeBtn" class="btn btn-dark full" disabled>Sync Date &amp; Time Now (0xA1)</button>
+            <p id="lastSyncNote" class="micro-note">Not synced this session.</p>
+          </article>
+
+          <!-- Telemetry & Quick Actions -->
+          <div class="stack">
+            <article class="card">
+              <div class="card-head">
+                <span class="eyebrow">LIVE TELEMETRY</span>
+                <button id="refreshStepsBtn" class="btn-link" disabled>Refresh</button>
+              </div>
+              <div class="kpi-grid">
+                <div class="kpi">
+                  <span class="kpi-label">Steps (0xFEA1)</span>
+                  <strong id="kpiSteps" class="kpi-val">—</strong>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label">Daily Goal (0xFEA2)</span>
+                  <strong id="kpiGoal" class="kpi-val">—</strong>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label">Device Name</span>
+                  <strong id="kpiName" class="kpi-val sm">—</strong>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label">MAC (0xFEC9)</span>
+                  <strong id="kpiMac" class="kpi-val mono sm">—</strong>
+                </div>
+              </div>
+
+              <div class="progress-track" aria-label="Step goal progress">
+                <div id="stepBar" class="progress-fill" style="width:0%"></div>
+              </div>
+              <div class="goal-inline">
+                <input id="goalInput" type="number" value="8000" min="500" max="100000" step="500" aria-label="Daily step goal">
+                <button id="setGoalBtn" class="btn btn-outline" disabled>Update Goal</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <span class="eyebrow">QUICK INSTRUMENT ACTIONS</span>
+                <span class="mono-badge">F0080003</span>
+              </div>
+              <div class="action-grid">
+                <button id="findStartBtn" class="btn btn-accent" disabled>Ring Watch (0xB5)</button>
+                <button id="findStopBtn" class="btn btn-outline" disabled>Stop Ring</button>
+                <button id="readDisplayBtn" class="btn btn-outline" disabled>Read Display Info</button>
+                <button id="readFaceBtn" class="btn btn-outline" disabled>Read Watch Face</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DAILY CONTROLS -->
+      <section id="tab-controls" class="panel">
+        <div class="grid-2">
+          <!-- Display Brightness & Timeout -->
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">DISPLAY BRIGHTNESS</span>
+              <span class="mono-badge">0xB1</span>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Day Level (1–9)</span>
+                <input id="brightDay" type="number" value="6" min="1" max="9">
+              </label>
+              <label class="field">
+                <span>Night Level (1–9)</span>
+                <input id="brightNight" type="number" value="2" min="1" max="9">
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Night Start</span>
+                <input id="brightStart" type="time" value="22:00">
+              </label>
+              <label class="field">
+                <span>Night End</span>
+                <input id="brightEnd" type="time" value="07:00">
+              </label>
+            </div>
+            <label class="check-row">
+              <input id="brightAuto" type="checkbox" checked>
+              <span>Enable scheduled night dimming</span>
+            </label>
+            <div class="btn-row">
+              <button id="setBrightBtn" class="btn btn-dark" disabled>Apply Brightness</button>
+              <button id="getBrightBtn" class="btn btn-outline" disabled>Read</button>
+            </div>
+          </article>
+
+          <!-- Screen Timeout & Face Switcher -->
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">SCREEN TIMEOUT &amp; FACE SLOT</span>
+              <span class="mono-badge">0xB4 / 0xC7</span>
+            </div>
+            <label class="field">
+              <span>Screen-On Duration: <strong id="timeoutVal">8s</strong></span>
+              <input id="timeoutRange" type="range" min="3" max="30" value="8">
+            </label>
+            <div class="btn-row">
+              <button id="setTimeoutBtn" class="btn btn-dark" disabled>Set Timeout</button>
+              <button id="getTimeoutBtn" class="btn btn-outline" disabled>Read</button>
+            </div>
+
+            <hr class="divider">
+
+            <div class="form-row">
+              <label class="field">
+                <span>Watch Face Index</span>
+                <input id="faceIndex" type="number" value="0" min="0" max="10">
+              </label>
+              <label class="field">
+                <span>Face Type</span>
+                <select id="faceType">
+                  <option value="0">Built-In (Default)</option>
+                  <option value="1">Market Slot</option>
+                  <option value="2">Custom Slot</option>
+                </select>
+              </label>
+            </div>
+            <button id="setFaceBtn" class="btn btn-outline full" disabled>Switch Watch Face (0xC7)</button>
+          </article>
+
+          <!-- Raise to Wake -->
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">RAISE-TO-WAKE SCHEDULE</span>
+              <span class="mono-badge">0xAA</span>
+            </div>
+            <label class="check-row">
+              <input id="wristEnable" type="checkbox" checked>
+              <span>Enable turn-wrist screen wake</span>
+            </label>
+            <div class="form-row">
+              <label class="field">
+                <span>Active Start</span>
+                <input id="wristStart" type="time" value="07:00">
+              </label>
+              <label class="field">
+                <span>Active End</span>
+                <input id="wristEnd" type="time" value="23:00">
+              </label>
+            </div>
+            <label class="field">
+              <span>Gesture Sensitivity (1–9): <strong id="wristSensVal">5</strong></span>
+              <input id="wristSens" type="range" min="1" max="9" value="5">
+            </label>
+            <button id="setWristBtn" class="btn btn-dark full" disabled>Save Raise-to-Wake</button>
+          </article>
+
+          <!-- Countdown Timer -->
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">WRIST COUNTDOWN TIMER</span>
+              <span class="mono-badge">0xB2</span>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Minutes</span>
+                <input id="cdMin" type="number" value="5" min="0" max="599">
+              </label>
+              <label class="field">
+                <span>Seconds</span>
+                <input id="cdSec" type="number" value="0" min="0" max="59">
+              </label>
+            </div>
+            <div class="btn-row">
+              <button id="cdStartBtn" class="btn btn-accent" disabled>Start Timer</button>
+              <button id="cdStopBtn" class="btn btn-outline" disabled>Cancel</button>
+            </div>
+            <p class="micro-note">Sends 24-bit duration directly to the watch's built-in countdown screen.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 3: LIVE SENSORS -->
+      <section id="tab-health" class="panel">
+        <div class="grid-2">
+          <article class="card sensor-card">
+            <div class="card-head">
+              <span class="eyebrow">OPTICAL HEART RATE</span>
+              <span class="mono-badge">0xD0</span>
+            </div>
+            <div class="bpm-display">
+              <span id="hrValue" class="bpm-num">--</span>
+              <span class="bpm-unit">BPM</span>
+            </div>
+            <p id="hrStatus" class="micro-note">Wear the watch snugly before starting.</p>
+            <div class="btn-row">
+              <button id="hrStartBtn" class="btn btn-accent" disabled>Start HR Measure</button>
+              <button id="hrStopBtn" class="btn btn-outline" disabled>Stop</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">RECENT SESSION READINGS</span>
+              <button id="exportHrBtn" class="btn-link">Export CSV</button>
+            </div>
+            <div id="hrList" class="reading-list">
+              <div class="empty-state">No readings recorded yet.</div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 4: BULK CHANNELS & WATCH FACES (MEDIUM PRIORITY) -->
+      <section id="tab-bulk" class="panel">
+        <div class="grid-2">
+          <!-- F0020001 Bulk Capture -->
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">BULK LOG CAPTURE CHANNEL</span>
+              <span class="mono-badge">F0020001</span>
+            </div>
+            <p class="body-copy">
+              Subscribes to <code>F0020002</code> notifications for bulk history dumps and sensor streams, letting you export raw frames cleanly offline.
+            </p>
+            <div class="kpi-grid compact">
+              <div class="kpi">
+                <span class="kpi-label">Channel Status</span>
+                <strong id="bulkF2Status" class="kpi-val sm">Idle</strong>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Captured Frames</span>
+                <strong id="bulkCount" class="kpi-val sm">0</strong>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button id="bulkExportJsonBtn" class="btn btn-dark" disabled>Export JSON</button>
+              <button id="bulkExportCsvBtn" class="btn btn-outline" disabled>Export CSV</button>
+              <button id="bulkClearBtn" class="btn btn-outline" disabled>Clear</button>
+            </div>
+          </article>
+
+          <!-- F0030001 Custom Watch Face / Asset Streamer -->
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">DIAL &amp; ASSET STREAMER</span>
+              <span class="mono-badge">F0030001</span>
+            </div>
+            <p class="body-copy">
+              Streams a verified Veepoo watch-face binary (<code>.bin</code>) to <code>F0030003</code> with chunk pacing and CRC-32 verification.
+            </p>
+
+            <label class="field">
+              <span>Select Dial Binary (.bin)</span>
+              <input id="dialFile" type="file" accept=".bin,application/octet-stream">
+            </label>
+
+            <div class="kpi-grid compact">
+              <div class="kpi">
+                <span class="kpi-label">Payload Size</span>
+                <strong id="dialSize" class="kpi-val sm">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">CRC-32</span>
+                <strong id="dialCrc" class="kpi-val mono sm">—</strong>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="field">
+                <span>Chunk Bytes</span>
+                <select id="dialChunk">
+                  <option value="20" selected>20 B (Safe BLE 4.2)</option>
+                  <option value="128">128 B (Fast MTU)</option>
+                  <option value="240">240 B (Max MTU)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Delay (ms)</span>
+                <input id="dialDelay" type="number" value="15" min="5" max="200">
+              </label>
+            </div>
+
+            <label class="check-row warn-check">
+              <input id="dialSafetyLock" type="checkbox">
+              <span>Unlock F0030003 write (only use verified BSW211 dial binaries)</span>
+            </label>
+
+            <div class="progress-track">
+              <div id="dialProgress" class="progress-fill accent" style="width:0%"></div>
+            </div>
+            <div class="btn-row">
+              <button id="dialSendBtn" class="btn btn-accent" disabled>Stream Binary</button>
+              <button id="dialAbortBtn" class="btn btn-outline" disabled>Abort</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 5: PROTOCOL CONSOLE & NRF FALLBACK -->
+      <section id="tab-console" class="panel">
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">RAW PACKET COMPOSER</span>
+              <span class="mono-badge">TX / RX</span>
+            </div>
+            <label class="field">
+              <span>Target Write Characteristic</span>
+              <select id="txTarget">
+                <option value="f008">F0080003 — Veepoo Primary Command</option>
+                <option value="f002">F0020003 — Veepoo Bulk Data</option>
+                <option value="f003">F0030003 — Veepoo UI / Dial Stream</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Hex Payload (no 0x prefix)</span>
+              <input id="rawHexInput" type="text" class="mono-input" placeholder="A100000007EA0B1D...">
+            </label>
+            <button id="sendRawBtn" class="btn btn-dark full" disabled>Transmit Hex Packet</button>
+
+            <hr class="divider">
+
+            <div class="card-head">
+              <span class="eyebrow">OFFLINE NRF CONNECT FALLBACK</span>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Lead Time (sec)</span>
+                <input id="leadSec" type="number" value="15" min="0" max="120">
+              </label>
+              <div class="field align-end">
+                <button id="copyHexBtn" class="btn btn-outline full">Generate &amp; Copy</button>
+              </div>
+            </div>
+            <textarea id="manualHexOut" class="mono-box" readonly></textarea>
+          </article>
+
+          <article class="card log-card">
+            <div class="card-head">
+              <span class="eyebrow">LIVE BLE TRAFFIC LOG</span>
+              <button id="clearLogBtn" class="btn-link">Clear</button>
+            </div>
+            <pre id="consoleLog" class="console-out">CHRONOS initialized. Ready for Bluetooth connection.</pre>
+          </article>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+  </html>
+  
