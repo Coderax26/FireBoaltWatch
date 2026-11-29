@@ -9,7 +9,6 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Hardware Status Bar -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
@@ -20,6 +19,9 @@
       </div>
 
       <div class="conn-cluster">
+        <div id="batPill" class="status-pill" hidden>
+          <span id="batText">--%</span>
+        </div>
         <div id="statusPill" class="status-pill offline">
           <span class="dot"></span>
           <span id="statusText">OFFLINE</span>
@@ -34,25 +36,23 @@
       Open this HTTPS link in <strong>Chrome</strong> (Android/PC) or <strong>Bluefy</strong> (iPhone). Manual hex generation remains available under <em>Console</em>.
     </div>
 
-    <!-- Navigation Rail -->
     <nav class="tab-bar" role="tablist" aria-label="Watch sections">
       <button class="tab active" data-tab="overview" role="tab" aria-selected="true">Overview</button>
       <button class="tab" data-tab="controls" role="tab" aria-selected="false">Controls</button>
       <button class="tab" data-tab="health" role="tab" aria-selected="false">Sensors</button>
-      <button class="tab" data-tab="bulk" role="tab" aria-selected="false">Bulk &amp; Dials</button>
+      <button class="tab" data-tab="studio" role="tab" aria-selected="false">Watch Face Studio</button>
+      <button class="tab" data-tab="bulk" role="tab" aria-selected="false">Bulk Logs</button>
       <button class="tab" data-tab="console" role="tab" aria-selected="false">Console</button>
     </nav>
 
-    <!-- Main Viewport -->
     <main class="content">
 
       <!-- TAB 1: OVERVIEW -->
       <section id="tab-overview" class="panel active">
         <div class="grid-hero">
-          <!-- Horological Live Dial Widget -->
           <article class="card dial-card">
             <div class="card-head">
-              <span class="eyebrow">SYSTEM CLOCK SYNC</span>
+              <span class="eyebrow">AUTH &amp; CLOCK SYNC</span>
               <span id="tzBadge" class="mono-badge">UTC+05:30</span>
             </div>
 
@@ -70,7 +70,6 @@
                 <line id="handSec" x1="60" y1="66" x2="60" y2="18" class="hand-sec"/>
                 <circle cx="60" cy="60" r="3" class="dial-pin"/>
               </svg>
-
               <div class="digital-readout">
                 <div id="liveTime" class="time-big">--:--:--</div>
                 <div id="liveDate" class="date-sub">---</div>
@@ -91,29 +90,33 @@
               </label>
             </div>
 
-            <button id="syncTimeBtn" class="btn btn-dark full" disabled>Sync Date &amp; Time Now (0xA1)</button>
-            <p id="lastSyncNote" class="micro-note">Not synced this session.</p>
+            <label class="check-row">
+              <input id="autoAuthCheck" type="checkbox" checked>
+              <span>Auto-authenticate (0xA1) &amp; read watch specs on connect</span>
+            </label>
+
+            <button id="syncTimeBtn" class="btn btn-dark full" disabled>Authenticate &amp; Sync Time (0xA1)</button>
+            <p id="lastSyncNote" class="micro-note">Veepoo watches require 0xA1 auth on every connection before responding to reads.</p>
           </article>
 
-          <!-- Telemetry & Quick Actions -->
           <div class="stack">
             <article class="card">
               <div class="card-head">
                 <span class="eyebrow">LIVE TELEMETRY</span>
-                <button id="refreshStepsBtn" class="btn-link" disabled>Refresh</button>
+                <button id="refreshAllBtn" class="btn-link" disabled>Refresh All</button>
               </div>
               <div class="kpi-grid">
                 <div class="kpi">
-                  <span class="kpi-label">Steps (0xFEA1)</span>
+                  <span class="kpi-label">Steps</span>
                   <strong id="kpiSteps" class="kpi-val">—</strong>
                 </div>
                 <div class="kpi">
-                  <span class="kpi-label">Daily Goal (0xFEA2)</span>
-                  <strong id="kpiGoal" class="kpi-val">—</strong>
+                  <span class="kpi-label">Battery (0xA0)</span>
+                  <strong id="kpiBat" class="kpi-val">—</strong>
                 </div>
                 <div class="kpi">
-                  <span class="kpi-label">Device Name</span>
-                  <strong id="kpiName" class="kpi-val sm">—</strong>
+                  <span class="kpi-label">Daily Goal (0xFEA2)</span>
+                  <strong id="kpiGoal" class="kpi-val sm">—</strong>
                 </div>
                 <div class="kpi">
                   <span class="kpi-label">MAC (0xFEC9)</span>
@@ -121,26 +124,27 @@
                 </div>
               </div>
 
-              <div class="progress-track" aria-label="Step goal progress">
+              <div class="progress-track">
                 <div id="stepBar" class="progress-fill" style="width:0%"></div>
               </div>
               <div class="goal-inline">
-                <input id="goalInput" type="number" value="8000" min="500" max="100000" step="500" aria-label="Daily step goal">
+                <input id="goalInput" type="number" value="8000" min="500" max="100000" step="500">
                 <button id="setGoalBtn" class="btn btn-outline" disabled>Update Goal</button>
               </div>
             </article>
 
             <article class="card">
               <div class="card-head">
-                <span class="eyebrow">QUICK INSTRUMENT ACTIONS</span>
+                <span class="eyebrow">QUICK ACTIONS</span>
                 <span class="mono-badge">F0080003</span>
               </div>
               <div class="action-grid">
                 <button id="findStartBtn" class="btn btn-accent" disabled>Ring Watch (0xB5)</button>
                 <button id="findStopBtn" class="btn btn-outline" disabled>Stop Ring</button>
                 <button id="readDisplayBtn" class="btn btn-outline" disabled>Read Display Info</button>
-                <button id="readFaceBtn" class="btn btn-outline" disabled>Read Watch Face</button>
+                <button id="readUiInfoBtn" class="btn btn-outline" disabled>Detect Watch Face Specs</button>
               </div>
+              <p id="quickReplyNote" class="micro-note">Replies appear here and in Console.</p>
             </article>
           </div>
         </div>
@@ -149,7 +153,6 @@
       <!-- TAB 2: DAILY CONTROLS -->
       <section id="tab-controls" class="panel">
         <div class="grid-2">
-          <!-- Display Brightness & Timeout -->
           <article class="card">
             <div class="card-head">
               <span class="eyebrow">DISPLAY BRIGHTNESS</span>
@@ -185,10 +188,9 @@
             </div>
           </article>
 
-          <!-- Screen Timeout & Face Switcher -->
           <article class="card">
             <div class="card-head">
-              <span class="eyebrow">SCREEN TIMEOUT &amp; FACE SLOT</span>
+              <span class="eyebrow">SCREEN TIMEOUT &amp; ACTIVE SLOT</span>
               <span class="mono-badge">0xB4 / 0xC7</span>
             </div>
             <label class="field">
@@ -216,10 +218,12 @@
                 </select>
               </label>
             </div>
-            <button id="setFaceBtn" class="btn btn-outline full" disabled>Switch Watch Face (0xC7)</button>
+            <div class="btn-row">
+              <button id="setFaceBtn" class="btn btn-dark" disabled>Switch Slot (0xC7)</button>
+              <button id="getFaceBtn" class="btn btn-outline" disabled>Read Slot</button>
+            </div>
           </article>
 
-          <!-- Raise to Wake -->
           <article class="card">
             <div class="card-head">
               <span class="eyebrow">RAISE-TO-WAKE SCHEDULE</span>
@@ -240,13 +244,15 @@
               </label>
             </div>
             <label class="field">
-              <span>Gesture Sensitivity (1–9): <strong id="wristSensVal">5</strong></span>
+              <span>Sensitivity (1–9): <strong id="wristSensVal">5</strong></span>
               <input id="wristSens" type="range" min="1" max="9" value="5">
             </label>
-            <button id="setWristBtn" class="btn btn-dark full" disabled>Save Raise-to-Wake</button>
+            <div class="btn-row">
+              <button id="setWristBtn" class="btn btn-dark" disabled>Save</button>
+              <button id="getWristBtn" class="btn btn-outline" disabled>Read</button>
+            </div>
           </article>
 
-          <!-- Countdown Timer -->
           <article class="card">
             <div class="card-head">
               <span class="eyebrow">WRIST COUNTDOWN TIMER</span>
@@ -266,129 +272,269 @@
               <button id="cdStartBtn" class="btn btn-accent" disabled>Start Timer</button>
               <button id="cdStopBtn" class="btn btn-outline" disabled>Cancel</button>
             </div>
-            <p class="micro-note">Sends 24-bit duration directly to the watch's built-in countdown screen.</p>
           </article>
         </div>
       </section>
 
       <!-- TAB 3: LIVE SENSORS -->
       <section id="tab-health" class="panel">
-        <div class="grid-2">
-          <article class="card sensor-card">
+        <div class="grid-3">
+          <article class="card">
             <div class="card-head">
-              <span class="eyebrow">OPTICAL HEART RATE</span>
+              <span class="eyebrow">HEART RATE</span>
               <span class="mono-badge">0xD0</span>
             </div>
             <div class="bpm-display">
               <span id="hrValue" class="bpm-num">--</span>
               <span class="bpm-unit">BPM</span>
             </div>
-            <p id="hrStatus" class="micro-note">Wear the watch snugly before starting.</p>
+            <p id="hrStatus" class="micro-note">Wear snugly before starting.</p>
             <div class="btn-row">
-              <button id="hrStartBtn" class="btn btn-accent" disabled>Start HR Measure</button>
+              <button id="hrStartBtn" class="btn btn-accent" disabled>Start</button>
               <button id="hrStopBtn" class="btn btn-outline" disabled>Stop</button>
             </div>
           </article>
 
           <article class="card">
             <div class="card-head">
-              <span class="eyebrow">RECENT SESSION READINGS</span>
-              <button id="exportHrBtn" class="btn-link">Export CSV</button>
+              <span class="eyebrow">BLOOD OXYGEN (SpO2)</span>
+              <span class="mono-badge">0x80</span>
             </div>
-            <div id="hrList" class="reading-list">
-              <div class="empty-state">No readings recorded yet.</div>
+            <div class="bpm-display">
+              <span id="spo2Value" class="bpm-num">--</span>
+              <span class="bpm-unit">%</span>
+            </div>
+            <p id="spo2Status" class="micro-note">Hold wrist still during capture.</p>
+            <div class="btn-row">
+              <button id="spo2StartBtn" class="btn btn-accent" disabled>Start</button>
+              <button id="spo2StopBtn" class="btn btn-outline" disabled>Stop</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <span class="eyebrow">BLOOD PRESSURE</span>
+              <span class="mono-badge">0x90</span>
+            </div>
+            <div class="bpm-display">
+              <span id="bpValue" class="bpm-num sm-num">--/--</span>
+              <span class="bpm-unit">mmHg</span>
+            </div>
+            <p id="bpStatus" class="micro-note">Optical estimate only.</p>
+            <div class="btn-row">
+              <button id="bpStartBtn" class="btn btn-accent" disabled>Start</button>
+              <button id="bpStopBtn" class="btn btn-outline" disabled>Stop</button>
             </div>
           </article>
         </div>
+
+        <article class="card" style="margin-top:16px;">
+          <div class="card-head">
+            <span class="eyebrow">SESSION READINGS LOG</span>
+            <button id="exportHrBtn" class="btn-link">Export CSV</button>
+          </div>
+          <div id="hrList" class="reading-list">
+            <div class="empty-state">No sensor readings recorded yet.</div>
+          </div>
+        </article>
       </section>
 
-      <!-- TAB 4: BULK CHANNELS & WATCH FACES (MEDIUM PRIORITY) -->
-      <section id="tab-bulk" class="panel">
+      <!-- TAB 4: WATCH FACE STUDIO (IMAGE CONVERTER + DOOG UPLOADER) -->
+      <section id="tab-studio" class="panel">
         <div class="grid-2">
-          <!-- F0020001 Bulk Capture -->
+          <!-- Left: Image Cropper & RGB565 Converter -->
           <article class="card">
             <div class="card-head">
-              <span class="eyebrow">BULK LOG CAPTURE CHANNEL</span>
-              <span class="mono-badge">F0020001</span>
+              <span class="eyebrow">1. IMAGE TO WATCH FACE CONVERTER</span>
+              <button id="detectUiBtn" class="btn-link" disabled>Detect Watch Specs (0x50)</button>
             </div>
-            <p class="body-copy">
-              Subscribes to <code>F0020002</code> notifications for bulk history dumps and sensor streams, letting you export raw frames cleanly offline.
-            </p>
+
+            <div id="jlWarnBanner" class="banner" hidden>
+              <strong>JieLi (JL) Chipset Dial Detected (<span id="jlTypeName"></span>).</strong>
+              This watch uses JieLi's RCSP photo dial engine on <code>0xAE00</code> (requiring JieLi's native encoder) rather than Veepoo's <code>F003</code> DOOG protocol. You can still configure clock position/color below and export the cropped image.
+            </div>
+
             <div class="kpi-grid compact">
               <div class="kpi">
-                <span class="kpi-label">Channel Status</span>
-                <strong id="bulkF2Status" class="kpi-val sm">Idle</strong>
+                <span class="kpi-label">Detected Display</span>
+                <strong id="uiSpecLabel" class="kpi-val sm">Not probed yet</strong>
               </div>
               <div class="kpi">
-                <span class="kpi-label">Captured Frames</span>
-                <strong id="bulkCount" class="kpi-val sm">0</strong>
+                <span class="kpi-label">Transfer Engine</span>
+                <strong id="uiEngineLabel" class="kpi-val mono sm">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Flash Address</span>
+                <strong id="uiAddrLabel" class="kpi-val mono sm">—</strong>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Converted Payload</span>
+                <strong id="uiPayloadLabel" class="kpi-val mono sm">—</strong>
               </div>
             </div>
-            <div class="btn-row">
-              <button id="bulkExportJsonBtn" class="btn btn-dark" disabled>Export JSON</button>
-              <button id="bulkExportCsvBtn" class="btn btn-outline" disabled>Export CSV</button>
-              <button id="bulkClearBtn" class="btn btn-outline" disabled>Clear</button>
-            </div>
-          </article>
-
-          <!-- F0030001 Custom Watch Face / Asset Streamer -->
-          <article class="card">
-            <div class="card-head">
-              <span class="eyebrow">DIAL &amp; ASSET STREAMER</span>
-              <span class="mono-badge">F0030001</span>
-            </div>
-            <p class="body-copy">
-              Streams a verified Veepoo watch-face binary (<code>.bin</code>) to <code>F0030003</code> with chunk pacing and CRC-32 verification.
-            </p>
 
             <label class="field">
-              <span>Select Dial Binary (.bin)</span>
-              <input id="dialFile" type="file" accept=".bin,application/octet-stream">
+              <span>Choose Photo (JPG / PNG / WebP)</span>
+              <input id="photoInput" type="file" accept="image/*">
             </label>
 
-            <div class="kpi-grid compact">
-              <div class="kpi">
-                <span class="kpi-label">Payload Size</span>
-                <strong id="dialSize" class="kpi-val sm">—</strong>
-              </div>
-              <div class="kpi">
-                <span class="kpi-label">CRC-32</span>
-                <strong id="dialCrc" class="kpi-val mono sm">—</strong>
-              </div>
+            <div class="studio-preview-wrap">
+              <canvas id="dialCanvas" width="240" height="280"></canvas>
             </div>
 
             <div class="form-row">
               <label class="field">
-                <span>Chunk Bytes</span>
-                <select id="dialChunk">
-                  <option value="20" selected>20 B (Safe BLE 4.2)</option>
-                  <option value="128">128 B (Fast MTU)</option>
-                  <option value="240">240 B (Max MTU)</option>
-                </select>
+                <span>Width (px)</span>
+                <input id="dialW" type="number" value="240" min="80" max="512">
               </label>
               <label class="field">
-                <span>Delay (ms)</span>
-                <input id="dialDelay" type="number" value="15" min="5" max="200">
+                <span>Height (px)</span>
+                <input id="dialH" type="number" value="280" min="80" max="512">
               </label>
             </div>
 
-            <label class="check-row warn-check">
-              <input id="dialSafetyLock" type="checkbox">
-              <span>Unlock F0030003 write (only use verified BSW211 dial binaries)</span>
-            </label>
-
-            <div class="progress-track">
-              <div id="dialProgress" class="progress-fill accent" style="width:0%"></div>
+            <div class="form-row">
+              <label class="field">
+                <span>Zoom: <strong id="zoomVal">100%</strong></span>
+                <input id="imgZoom" type="range" min="100" max="250" value="100">
+              </label>
+              <label class="field">
+                <span>RGB565 Byte Order</span>
+                <select id="rgbOrder">
+                  <option value="be" selected>Big-Endian (Veepoo Default)</option>
+                  <option value="le">Little-Endian</option>
+                </select>
+              </label>
             </div>
+
             <div class="btn-row">
-              <button id="dialSendBtn" class="btn btn-accent" disabled>Stream Binary</button>
-              <button id="dialAbortBtn" class="btn btn-outline" disabled>Abort</button>
+              <button id="downloadBinBtn" class="btn btn-outline" disabled>Download RGB565 .bin</button>
+              <button id="downloadPngBtn" class="btn btn-outline" disabled>Download Cropped .png</button>
             </div>
           </article>
+
+          <!-- Right: Layout Config (50 03 02) & DOOG Uploader (F003) -->
+          <div class="stack">
+            <article class="card">
+              <div class="card-head">
+                <span class="eyebrow">2. CUSTOM DIAL LAYOUT &amp; COLOR</span>
+                <span class="mono-badge">50 03 02</span>
+              </div>
+              <div class="form-row">
+                <label class="field">
+                  <span>Clock Position</span>
+                  <select id="uiTimePos">
+                    <option value="1">Top</option>
+                    <option value="2">Bottom</option>
+                    <option value="3">Middle</option>
+                    <option value="4">Top Left</option>
+                    <option value="5">Top Right</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Clock Text Color</span>
+                  <input id="uiColor" type="color" value="#ffffff">
+                </label>
+              </div>
+              <div class="form-row">
+                <label class="field">
+                  <span>Above Time Widget</span>
+                  <select id="uiUpWidget">
+                    <option value="0">None</option>
+                    <option value="1" selected>Date &amp; Day</option>
+                    <option value="2">Steps</option>
+                    <option value="3">Heart Rate</option>
+                    <option value="4">Sleep</option>
+                    <option value="5">Calories</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Below Time Widget</span>
+                  <select id="uiDownWidget">
+                    <option value="0">None</option>
+                    <option value="1">Date &amp; Day</option>
+                    <option value="2" selected>Steps</option>
+                    <option value="3">Heart Rate</option>
+                    <option value="4">Sleep</option>
+                    <option value="5">Calories</option>
+                  </select>
+                </label>
+              </div>
+              <button id="applyUiStyleBtn" class="btn btn-dark full" disabled>Apply Dial Layout &amp; Color</button>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <span class="eyebrow">3. VEEPOO DOOG UPLOADER</span>
+                <span class="mono-badge">F0030002 / 03</span>
+              </div>
+              <p class="body-copy">
+                Runs the full verified Veepoo handshake: <code>50 01 02</code> → <code>DOOG 05</code> → <code>DOOG 01</code> flash erase → RGB565 stream to <code>F0030003</code> → <code>DOOG 02</code> → <code>DOOG 03</code> CRC-16/MODBUS check.
+              </p>
+
+              <div class="form-row">
+                <label class="field">
+                  <span>Chunk Size</span>
+                  <select id="doogChunk">
+                    <option value="20">20 B (Safe BLE 4.2)</option>
+                    <option value="128" selected>128 B (Balanced)</option>
+                    <option value="240">240 B (Fast MTU)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Pacing (ms)</span>
+                  <input id="doogDelay" type="number" value="12" min="4" max="150">
+                </label>
+              </div>
+
+              <label class="check-row warn-check">
+                <input id="doogConfirm" type="checkbox">
+                <span>I ran "Detect Watch Specs" and confirmed DOOG engine (not JL)</span>
+              </label>
+
+              <div class="progress-track">
+                <div id="doogProgress" class="progress-fill accent" style="width:0%"></div>
+              </div>
+              <p id="doogStatus" class="micro-note">Waiting for watch spec &amp; image.</p>
+
+              <div class="btn-row">
+                <button id="doogUploadBtn" class="btn btn-accent" disabled>Convert &amp; Upload to Watch</button>
+                <button id="doogAbortBtn" class="btn btn-outline" disabled>Abort</button>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      <!-- TAB 5: PROTOCOL CONSOLE & NRF FALLBACK -->
+      <!-- TAB 5: BULK TELEMETRY -->
+      <section id="tab-bulk" class="panel">
+        <article class="card">
+          <div class="card-head">
+            <span class="eyebrow">BULK LOG CAPTURE CHANNEL</span>
+            <span class="mono-badge">F0020001</span>
+          </div>
+          <p class="body-copy">
+            Subscribes to <code>F0020002</code> notifications for bulk history dumps and sensor streams, letting you export raw frames offline.
+          </p>
+          <div class="kpi-grid compact">
+            <div class="kpi">
+              <span class="kpi-label">Channel Status</span>
+              <strong id="bulkF2Status" class="kpi-val sm">Idle</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Captured Frames</span>
+              <strong id="bulkCount" class="kpi-val sm">0</strong>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="bulkExportJsonBtn" class="btn btn-dark" disabled>Export JSON</button>
+            <button id="bulkExportCsvBtn" class="btn btn-outline" disabled>Export CSV</button>
+            <button id="bulkClearBtn" class="btn btn-outline" disabled>Clear</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 6: CONSOLE & NRF FALLBACK -->
       <section id="tab-console" class="panel">
         <div class="grid-2">
           <article class="card">
@@ -401,12 +547,13 @@
               <select id="txTarget">
                 <option value="f008">F0080003 — Veepoo Primary Command</option>
                 <option value="f002">F0020003 — Veepoo Bulk Data</option>
-                <option value="f003">F0030003 — Veepoo UI / Dial Stream</option>
+                <option value="f003c">F0030002 — Veepoo DOOG Control</option>
+                <option value="f003d">F0030003 — Veepoo UI Data</option>
               </select>
             </label>
             <label class="field">
               <span>Hex Payload (no 0x prefix)</span>
-              <input id="rawHexInput" type="text" class="mono-input" placeholder="A100000007EA0B1D...">
+              <input id="rawHexInput" type="text" class="mono-input" placeholder="5002020000000000000000000000000000000000">
             </label>
             <button id="sendRawBtn" class="btn btn-dark full" disabled>Transmit Hex Packet</button>
 
@@ -442,5 +589,4 @@
 
   <script type="module" src="app.js"></script>
 </body>
-  </html>
-  
+</html>
