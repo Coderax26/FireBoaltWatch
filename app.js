@@ -171,6 +171,24 @@ function updateButtons() {
   $('doogUploadBtn').disabled = !(hasVP && hasUI && state.convertedBin && $('doogConfirm').checked && !isJL);
 }
 
+function clearConnectionState() {
+  Object.keys(state.chars).forEach((key) => { state.chars[key] = null; });
+  state.hasJLService = false;
+  state.uiInfo = null;
+  state.txQueue = Promise.resolve();
+}
+
+function bluetoothErrorMessage(error) {
+  if (!error) return 'Unknown Bluetooth error.';
+  if (error.name === 'NotFoundError') return 'No device was selected. Choose a watch from the Bluetooth picker.';
+  if (error.name === 'SecurityError') return 'Bluetooth access is blocked. Open this page over HTTPS and allow Bluetooth permissions.';
+  if (error.name === 'NotAllowedError') return 'Bluetooth permission was denied or the watch picker was closed.';
+  if (error.name === 'NetworkError') return 'GATT connection failed. Move close to the watch, wake it, and disconnect it from its companion app.';
+  if (error.name === 'InvalidStateError') return 'The browser could not complete the connection. Turn the watch Bluetooth off/on and retry.';
+  if (error.name === 'NotSupportedError') return 'Bluetooth services are not available in this browser. Use Chrome on Android or desktop.';
+  return error.message || String(error);
+}
+
 function updateStepBar() {
   const pct = state.goal > 0 ? Math.min(100, Math.round((state.steps / state.goal) * 100)) : 0;
   $('stepBar').style.width = `${pct}%`;
@@ -186,6 +204,17 @@ function addReading(kind, value) {
 
 // --- Connect & Auto-Authenticate ---
 async function connectWatch() {
+  if (!navigator.bluetooth) {
+    log('Connect error: Web Bluetooth is unavailable in this browser/context.');
+    $('btBanner').hidden = false;
+    return;
+  }
+  if (!window.isSecureContext) {
+    log('Connect error: Web Bluetooth requires HTTPS or localhost.');
+    $('btBanner').hidden = false;
+    return;
+  }
+
   log('Scanning for BLE devices...');
   try {
     const device = await navigator.bluetooth.requestDevice({
@@ -196,14 +225,14 @@ async function connectWatch() {
     state.device = device;
     device.addEventListener('gattserverdisconnected', () => {
       log('Watch disconnected.');
-      Object.keys(state.chars).forEach((k) => { state.chars[k] = null; });
+      clearConnectionState();
       $('bulkF2Status').textContent = 'Idle';
       updateButtons();
     });
 
-    log(`Connecting to ${device.name || 'device'}...`);
+    log(`Connecting to ${device.name || 'unnamed device'}...`);
     const server = await device.gatt.connect();
-    log('GATT connected.');
+    log('GATT connected. Discovering services...');
 
     // Detect JieLi service presence
     try {
@@ -213,6 +242,8 @@ async function connectWatch() {
     } catch (_) {
       state.hasJLService = false;
     }
+
+    let discoveredServices = 0;
 
     // 1. Primary Veepoo Channel (F0080001)
     try {
@@ -231,6 +262,7 @@ async function connectWatch() {
         }
       });
       await state.chars.vpNotify.startNotifications();
+      discoveredServices++;
       log('F0080001 ready (Notify ON).');
     } catch (e) {
       log(`F0080001 unavailable: ${e.message}`);
@@ -239,6 +271,7 @@ async function connectWatch() {
     // 2. WeRun Service (0xFEE7)
     try {
       const wr = await server.getPrimaryService(UUID.WERUN_SVC);
+      discoveredServices++;
       try {
         state.chars.mac = await wr.getCharacteristic(UUID.WERUN_MAC);
         const mv = await state.chars.mac.readValue();
@@ -274,6 +307,7 @@ async function connectWatch() {
         updateButtons();
       });
       await state.chars.bulkNotify.startNotifications();
+      discoveredServices++;
       $('bulkF2Status').textContent = 'Listening';
     } catch (_) {
       $('bulkF2Status').textContent = 'Unavailable';
@@ -294,10 +328,15 @@ async function connectWatch() {
         }
       });
       await state.chars.uiCtrl.startNotifications();
+      discoveredServices++;
       log('F0030001 DOOG channel ready.');
     } catch (_) {}
 
     updateButtons();
+
+    if (discoveredServices === 0) {
+      log('No supported CHRONOS services were found. GATT connected, but this device is not a compatible Veepoo/Fire-Boltt watch or its official app is holding the connection.');
+    }
 
     // Auto-authenticate (0xA1) + read battery, steps, and dial specs
     if ($('autoAuthCheck').checked && state.chars.vpWrite) {
@@ -307,7 +346,9 @@ async function connectWatch() {
       await enqueueVP(buildReadWatchUiInfoPacket(0x02), 'Detect Watch Specs 50 02 02');
     }
   } catch (err) {
-    log(`Connect error: ${err.message || err}`);
+    const message = bluetoothErrorMessage(err);
+    log(`Connect error: ${message}`);
+    clearConnectionState();
     updateButtons();
   }
 }
